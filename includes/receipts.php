@@ -40,6 +40,7 @@ function edd_quaderno_create_receipt($payment_id)
 		'issue_date' => edd_get_payment_completed_date($payment_id),
 		'currency' => edd_get_payment_currency_code($payment_id),
 		'po_number' => $payment_id,
+		'tag_list' => 'edd',
 		'notes' => $tax->notes
 	));
 	
@@ -92,7 +93,7 @@ function edd_quaderno_create_receipt($payment_id)
 		$new_item = new QuadernoItem(array(
 			'description' => $item['name'],
 			'quantity' => $item['quantity'],
-			'unit_price' => $item['item_price'],
+			'unit_price' => $item['subtotal'],
 			'discount_rate' => $discounted_amount / $item['subtotal'] * 100.0,
 			'tax_1_name' => $tax->name,
 			'tax_1_rate' => $tax->rate
