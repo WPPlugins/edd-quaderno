@@ -1,6 +1,6 @@
 <?php
 /**
-* Quaderno Expense
+* Quaderno Invoice
 *
 * @package   Quaderno PHP
 * @author    Quaderno <hello@quaderno.io>
@@ -8,9 +8,14 @@
 * @license   http://opensource.org/licenses/gpl-2.0.php GNU Public License
 */
 
-class QuadernoExpense extends QuadernoDocument
+class QuadernoCredit extends QuadernoDocument
 {
-	static protected $model = 'expenses';
+	static protected $model = 'credits';
+
+	public function deliver()
+	{
+		return $this->execDeliver();
+	}
 
 	public function addPayment($payment)
 	{
