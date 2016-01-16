@@ -29,24 +29,24 @@ function edd_quaderno_create_credit( $payment_id, $new_status, $old_status ) {
 		return;
 	}
 
+	// Get the payment
+	$payment = new EDD_Payment($payment_id);
+
 	// Return if a credit has already been issued for this order
 	$credit_id = get_post_meta( $payment_id, '_quaderno_credit_id', true );
 	if ( !empty( $credit_id ) ) {
 		return;
 	}
 
-	// Connect to Quaderno API
-	QuadernoBase::init( $edd_options['edd_quaderno_token'], $edd_options['edd_quaderno_url'] );
-
 	// Get the taxes
-	$customer_info = edd_get_payment_meta_user_info( $payment_id );
-	$tax = edd_quaderno_tax( $customer_info['address']['country'], $customer_info['address']['zip'], $customer_info['tax_id'] );
+	$tax = edd_quaderno_tax( $payment->address['country'], $payment->address['zip'], $payment->get_meta()['vat_number'] );
 
 	// Add the credit params
 	$credit_params = array(
-		'issue_date' => edd_get_payment_completed_date($payment_id),
-		'currency' => edd_get_payment_currency_code($payment_id),
-		'po_number' => $payment_id,
+		'issue_date' => date('Y-m-d'),
+		'currency' => $payment->currency,
+		'po_number' => $payment->number,
+		'interval_count' => $payment->parent_payment == 0 ? '0' : '1',
 		'notes' => $tax->notes,
 		'processor' => 'edd',
 		'processor_id' => $payment_id
@@ -58,33 +58,31 @@ function edd_quaderno_create_credit( $payment_id, $new_status, $old_status ) {
 	if ( !empty( $contact_id ) ) {
 		$credit_params['contact_id'] = $contact_id;
 	} else {
-		if ( !empty( $customer_info['company'] ) ) {
+		if ( !empty( $payment->get_meta()['vat_number'] ) ) {
 			$kind = 'company';
-			$first_name = $customer_info['company'];
+			$first_name = $payment->first_name;
 			$last_name = '';
-			$contact_name = $customer_info['first_name'].' '.$customer_info['last_name'];
 		} else {
 			$kind = 'person';
-			$first_name = $customer_info['first_name'];
-			$last_name = $customer_info['last_name'];
-			$contact_name = '';
+			$first_name = $payment->first_name;
+			$last_name = $payment->last_name;
 		}
 
 		$credit_params['contact'] = array(
 			'kind' => $kind,
 			'first_name' => $first_name,
 			'last_name' => $last_name,
-			'contact_name' => $contact_name,
-			'street_line_1' => isset($customer_info['address']['line1']) ? '' : $customer_info['address']['line1'],
-			'street_line_2' => isset($customer_info['address']['line2']) ? '' : $customer_info['address']['line2'],
-			'city' => $customer_info['address']['city'],
-			'postal_code' => $customer_info['address']['zip'],
-			'region' => $customer_info['address']['state'],
-			'country' => $payment_data['address']['country'],
-			'email' => $customer_info['email'], 
-			'tax_id' => $customer_info['tax_id'],
+			'street_line_1' => $payment->address['line1'],
+			'street_line_2' => $payment->address['line2'] ?: '',
+			'city' => $payment->address['city'],
+			'postal_code' => $payment->address['zip'],
+			'region' => $payment->address['state'],
+			'country' => $payment->address['country'],
+			'email' => $payment->email, 
+			'vat_number' => $payment->get_meta()['vat_number'],
+			'tax_id' => $payment->get_meta()['tax_id'],
 			'processor' => 'edd',
-			'processor_id' => $customer_id
+			'processor_id' => $payment->customer_id
 		);
 	}
 
@@ -92,27 +90,24 @@ function edd_quaderno_create_credit( $payment_id, $new_status, $old_status ) {
   $credit = new QuadernoCredit($credit_params);
 
 	// Add the credit items
-	$items = edd_get_payment_meta_cart_details( $payment_id );
-	foreach ( $items as $item ) {
-	  $discounted_amount = edd_get_cart_item_discount_amount( $item );
+	foreach ( $payment->cart_details as $item ) {
 		$new_item = new QuadernoDocumentItem(array(
 			'description' => $item['name'],
 			'quantity' => $item['quantity'],
-			'unit_price' => $item['subtotal'] / $item['quantity'],
-			'discount_rate' => $discounted_amount / $item['subtotal'] * 100.0,
+			'total_amount' => $item['price'],
+			'discount_rate' => $item['discount'] / $item['subtotal'] * 100.0,
 			'tax_1_name' => $tax->name,
 			'tax_1_rate' => $tax->rate,
-			'tax_1_country' => $customer_info['address']['country']
+			'tax_1_country' => $tax->country
 		));
 		$credit->addItem( $new_item );
 	}
 
 	// Add the payment
-	$payment_method = edd_get_payment_gateway( $payment_id );
 	$payment = new QuadernoPayment(array(
-		'date' => edd_get_payment_completed_date( $payment_id ),
-		'amount' => edd_get_payment_amount( $payment_id ),
-		'payment_method' => 'credit_card'
+		'date' => date('Y-m-d'),
+		'amount' => $payment->total,
+		'payment_method' => get_quaderno_payment_method( $payment->gateway )
 	));
 	$credit->addPayment( $payment );
 
