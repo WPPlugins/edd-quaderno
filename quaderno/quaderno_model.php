@@ -5,8 +5,8 @@
 * Interface for every model
 *
 * @package   Quaderno PHP
-* @author    Quaderno <hello@quaderno.io>
-* @copyright Copyright (c) 2015, Quaderno
+* @author    Quaderno <support@quaderno.io>
+* @copyright Copyright (c) 2015-2023, Quaderno
 * @license   http://opensource.org/licenses/gpl-2.0.php GNU Public License
 */
 

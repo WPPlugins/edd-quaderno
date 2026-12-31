@@ -3,8 +3,8 @@
 * Quaderno Base
 *
 * @package   Quaderno PHP
-* @author    Quaderno <hello@quaderno.io>
-* @copyright Copyright (c) 2015, Quaderno
+* @author    Quaderno <support@quaderno.io>
+* @copyright Copyright (c) 2015-2023, Quaderno
 * @license   http://opensource.org/licenses/gpl-2.0.php GNU Public License
 */
 
@@ -20,7 +20,8 @@ class QuadernoRequest {
 	private $password = 'foo';
 	private $content_type = 'application/json';
 	private $api_url = 'https://quadernoapp.com/api/v1/';
-	private $api_version = '20170628';
+	private $api_version = '20241028';
+	private $plugin_version = '1.38.3';
 	private $request_methods = null;
 	private $request_endpoint = null;
 	private $request_body = null;
@@ -43,7 +44,7 @@ class QuadernoRequest {
 
 		// Add the request_endpoint
 		if ( ! is_null( $this->request_endpoint ) && '' != $this->request_endpoint ) {
-			$url .= $this->request_endpoint;
+			$url .= $this->request_endpoint . '.json';
 		}
 
 		// Add the request body if this is a GET request
@@ -60,7 +61,8 @@ class QuadernoRequest {
   	  'headers' => array(
   	    'Authorization' => 'Basic ' . base64_encode( $this->username . ':' . $this->password ),
   	    'Content-Type' => $this->content_type,
-  	    'Accept' => 'application/json; api_version=' . $this->api_version
+  	    'Accept' => 'application/json; api_version=' . $this->api_version,
+  	    'User-Agent' => 'edd-quaderno/' . $this->plugin_version
   	  ),
   	  'timeout' => 70,
       'sslverify' => false
@@ -76,7 +78,7 @@ class QuadernoRequest {
 
 		// Process errors
 		if ( is_wp_error($this->response) ) {
-			$this->error_message = __( 'There was a problem connecting to the API.', 'edd_quaderno' );
+			$this->error_message = __( 'There was a problem connecting to the API.', 'edd-quaderno' );
 			$this->response = null;
 			return false;
 		}

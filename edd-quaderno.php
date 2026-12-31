@@ -1,13 +1,15 @@
 <?php
 
 /**
- * Plugin Name: EDD Quaderno
+ * Plugin Name: Quaderno for EDD
  * Plugin URI: https://wordpress.org/plugins/edd-quaderno/
- * Description: Automatically send customizable sales receipts and invoices with every order in your Easy Digital Downloads store.
- * Version: 1.14.0
+ * Description:  Automatically calculate tax rates & generate automatic invoices for your Easy Digital Downloads store.
+ * Version: 1.38.3
  * Author: Quaderno
- * Author URI: https://quaderno.io/
+ * Author URI: https://quaderno.io/integrations/easy-digital-downloads/?utm_source=wordpress&utm_campaign=edd
  * License: GPL v3
+ * Text Domain: edd-quaderno
+ * Domain Path: /languages/
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -35,8 +37,9 @@ final class EDD_Quaderno {
 		if ( ! isset( self::$instance ) && ! ( self::$instance instanceof EDD_Quaderno ) ) {
 			self::$instance = new EDD_Quaderno;
 			self::$instance->setup_constants();
-			self::$instance->includes();
-			self::$instance->load_textdomain();
+      self::$instance->includes();
+      self::$instance->load_textdomain();
+      self::$instance->load_notices();
 		}
 		return self::$instance;
 	}
@@ -60,10 +63,9 @@ final class EDD_Quaderno {
 
 	private function includes() {
 		require_once EDD_QUADERNO_PLUGIN_DIR . 'quaderno/quaderno_load.php';
-		require_once EDD_QUADERNO_PLUGIN_DIR . 'includes/ebook_field.php';
-		require_once EDD_QUADERNO_PLUGIN_DIR . 'includes/business_name_field.php';
-		require_once EDD_QUADERNO_PLUGIN_DIR . 'includes/vat_number_field.php';
-		require_once EDD_QUADERNO_PLUGIN_DIR . 'includes/tax_id_field.php';
+		require_once EDD_QUADERNO_PLUGIN_DIR . 'includes/customer.php';
+		require_once EDD_QUADERNO_PLUGIN_DIR . 'includes/tax_code_field.php';
+		require_once EDD_QUADERNO_PLUGIN_DIR . 'includes/business_fields.php';
 		require_once EDD_QUADERNO_PLUGIN_DIR . 'includes/required_fields.php';
 		require_once EDD_QUADERNO_PLUGIN_DIR . 'includes/settings.php';
 		require_once EDD_QUADERNO_PLUGIN_DIR . 'includes/scripts.php';
@@ -71,32 +73,54 @@ final class EDD_Quaderno {
 		require_once EDD_QUADERNO_PLUGIN_DIR . 'includes/invoices.php';
 		require_once EDD_QUADERNO_PLUGIN_DIR . 'includes/credits.php';
 		require_once EDD_QUADERNO_PLUGIN_DIR . 'includes/payments.php';
+		require_once EDD_QUADERNO_PLUGIN_DIR . 'includes/order_details.php';
+		require_once EDD_QUADERNO_PLUGIN_DIR . 'includes/purchase_history.php';
+		require_once EDD_QUADERNO_PLUGIN_DIR . 'includes/emails.php';
 		require_once EDD_QUADERNO_PLUGIN_DIR . 'includes/settings.php';
 	}
 
-	public function load_textdomain() {
-		$edd_lang_dir = EDD_QUADERNO_PLUGIN_DIR . '/languages/';
-		$locale = apply_filters( 'plugin_locale', get_locale(), 'edd_quaderno' );
-		$mofile = sprintf( '%1$s-%2$s.mo', 'edd', $locale );
+  private function load_textdomain() {
+    $lang_dir = plugin_dir_path( __FILE__ ) . '/languages/';
+    $locale = apply_filters( 'plugin_locale', get_locale(), 'edd-quaderno-quaderno' );
+    $mofile = sprintf( '%1$s-%2$s.mo', 'edd-quaderno', $locale );
 
-		/* Setup paths to current locale file */
-		$mofile_local = $edd_lang_dir . $mofile;
-		$mofile_global = WP_LANG_DIR . '/edd-quaderno/' . $mofile;
+    /* Setup paths to current locale file */
+    $mofile_global = WP_LANG_DIR . '/edd-quaderno/' . $mofile;
+    $mofile_local = $lang_dir . $mofile;
 
-		if ( file_exists( $mofile_global ) ) {
-			/* Look in global /wp-content/languages/edd folder */
-			load_textdomain( 'edd_quaderno', $mofile_global );
-		} elseif ( file_exists( $mofile_local ) ) {
-			/* Look in local /wp-content/plugins/easy-digital-downloads/languages/ folder */
-			load_textdomain( 'edd_quaderno', $mofile_local );
-		} else {
-			/* Load the default language files */
-			load_plugin_textdomain( 'edd_quaderno', false, $edd_lang_dir );
-		}
-	}
+    if ( file_exists( $mofile_global ) ) {
+      /* Look in global /wp-content/languages/edd-quaderno/ folder */
+      load_textdomain( 'edd-quaderno', $mofile_global );
+    } elseif ( file_exists( $mofile_local ) ) {
+      /* Look in local /wp-content/plugins/edd-quaderno/languages/ folder */
+      load_textdomain( 'edd-quaderno', $mofile_local );
+    } else {
+      /* Load the default language files */
+      load_plugin_textdomain( 'edd-quaderno', false, $lang_dir );
+    }
+  }
+
+  private function load_notices() {
+    // Show review notice
+    if ( ! get_option( 'quaderno_dismiss_review' ) ) {
+      add_action( 'admin_notices', 'edd_quaderno_review' );
+      add_action( 'admin_footer', 'edd_quaderno_review_script' );
+      add_action( 'wp_ajax_quaderno_review', 'edd_quaderno_dismiss_review' );
+    }
+  }
 
 }
 endif;
+
+// Deactivation code
+function edd_quaderno_deactivate() {
+	global $wpdb;
+ 
+ 	// delete all transients
+  $sql = 'DELETE FROM ' . $wpdb->options . ' WHERE option_name LIKE "_transient_quaderno_tax_%"';
+  $wpdb->query($sql);
+}
+register_deactivation_hook( __FILE__, 'edd_quaderno_deactivate' );
 
 function EDDQ() {
 	return EDD_Quaderno::instance();

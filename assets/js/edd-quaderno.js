@@ -1,37 +1,9 @@
 jQuery(document).ready(function($) {
   var $form = $('#edd_purchase_form');
-  var eu_countries = ['AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'ES', 'FI', 'FR', 'DE', 'GB', 'GR', 'HU', 'IE', 'IT', 'LV', 'LT', 'LU', 'MT', 'NL', 'PL', 'PT', 'RO', 'SK', 'SI', 'SE'];
-  var tax_id_countries = ['BE', 'DE', 'ES', 'IT'];
-
-  // Show VAT Number & Tax ID
-  $form.on('change', '#billing_country', function(e) {
-	  if ( $(this).val() == $('#edd_shop_country').val() || $.inArray($(this).val(), eu_countries) == -1 ) {
-	    $('#edd_vat_number_wrap').hide();
-	    $('#edd_vat_number').val('');
-	  } else {
-	    $('#edd_vat_number_wrap').show();
-	  }
-
-	  if ( $(this).val() == $('#edd_shop_country').val() && $.inArray($(this).val(), tax_id_countries) != -1 ) {
-	    $('#edd_tax_id_wrap').show();
-	  } else {
-	    $('#edd_tax_id_wrap').hide();
-	    $('#edd_tax_id').val('');
-	  }
-
-    return true;
-  });
-  $('#billing_country').trigger('change');
-
-  $('body').on("edd_gateway_loaded", function(e){
-    $('#billing_country').trigger('change');
-  });
-
-  // Recalculate taxes on checkout page load
-  if ($form.length > 0) recalculate_taxes();
 
   // Update taxes on checkout page
-  $form.on('change', '#edd_vat_number, #billing_country, .card-zip, #card_state', function(e) {
+  $(document.body).off('change', '#edd_cc_address input[name=card_zip]');
+  $form.on('change', '#edd_tax_id, #billing_country, #card_state, #card_zip, #card_city', function(e) {
     recalculate_taxes();
     return true;
   });
@@ -41,8 +13,10 @@ jQuery(document).ready(function($) {
 
     var postData = {
       action: 'edd_recalculate_taxes',
-      edd_vat_number: $form.find('#edd_vat_number').val(),
-      card_zip: $form.find('.card-zip').val(),
+      nonce: jQuery('#edd-checkout-address-fields-nonce').val(),
+      edd_tax_id: $form.find('#edd_tax_id').val(),
+      card_city: $form.find('#card_city').val(),
+      card_zip: $form.find('#card_zip').val(),
       billing_country: $form.find('#billing_country').val()
     };
 
@@ -55,7 +29,7 @@ jQuery(document).ready(function($) {
         withCredentials: true
       },
       success: function (tax_response) {
-        $('#edd_checkout_cart').replaceWith(tax_response.html);
+        $('#edd_checkout_cart_form').replaceWith(tax_response.html);
         $('.edd_cart_amount').html(tax_response.total);
         var tax_data = new Object();
         tax_data.postdata = postData;
